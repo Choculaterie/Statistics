@@ -1,0 +1,5 @@
+{
+ "schemaVersion":1,"id":"statistics-gametest","version":"1","environment":"client",
+ "entrypoints":{"fabric-client-gametest":["com.choculaterie.statistics.DashboardGameTest"]},
+ "depends":{"statistics":"*"}
+}

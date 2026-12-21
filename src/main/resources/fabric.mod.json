@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "id": "statistics",
+  "version": "${version}",
+  "name": "Statistics",
+  "description": "Explore playtime and Minecraft statistics across worlds and servers.",
+  "authors": [
+    "Choculat"
+  ],
+  "contact": {
+    "sources": "https://github.com/Choculaterie/Statistics"
+  },
+  "license": "GPL-3.0",
+  "icon": "assets/statistics/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.choculaterie.statistics.Statistics"
+    ]
+  },
+  "mixins": [
+    "statistics.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.19.5",
+    "minecraft": "~26.3",
+    "java": ">=25",
+    "fabric-api": "*",
+    "vanilib": ">=1.0.3"
+  }
+}
