@@ -44,6 +44,7 @@ public final class Statistics implements ClientModInitializer {
                 migrateProfiles(Files.exists(file));
                 Account.load();
                 Prefs.load();
+                LocalWorlds.refresh();
             } catch (Exception e) {
                 writable = false;
                 warning = "Cannot read history. Saving disabled.";
@@ -168,6 +169,7 @@ public final class Statistics implements ClientModInitializer {
         if (active == null) return;
         active = null;
         save();
+        LocalWorlds.refresh();
     }
 
     static void save() {

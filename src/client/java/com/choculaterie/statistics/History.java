@@ -9,6 +9,8 @@ final class History {
 
     record Counter(int raw, String formatted) {}
 
+    static final String PLAY_TIME = "minecraft.custom:minecraft.play_time";
+
     static final class Place {
         String name;
         boolean solo;
@@ -17,6 +19,12 @@ final class History {
         Map<String, Long> dimensions = new TreeMap<>();
         Map<String, Long> modes = new TreeMap<>();
         Map<String, Counter> stats = new TreeMap<>();
+        transient boolean aggregate;
+
+        long playTime() {
+            Counter vanilla = stats.get(PLAY_TIME);
+            return !aggregate && vanilla != null && vanilla.raw() > 0 ? vanilla.raw() * 50L : time;
+        }
 
         private void add(Place p) {
             if (sessions == 0 || p.first < first) first = p.first;

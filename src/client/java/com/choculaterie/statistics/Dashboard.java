@@ -47,12 +47,13 @@ public final class Dashboard extends Screen {
         }
         History.Place all = new History.Place();
         all.name = "All Worlds";
+        all.aggregate = true;
         all.first = Long.MAX_VALUE;
         History.Place latest = null;
         for (History.Place p : places) {
-            all.time += p.time;
+            all.time += p.playTime();
             all.sessions += p.sessions;
-            all.first = Math.min(all.first, p.first);
+            if (p.first > 0) all.first = Math.min(all.first, p.first);
             all.longest = Math.max(all.longest, p.longest);
             if (latest == null || p.last > latest.last) latest = p;
             p.days.forEach((k, v) -> all.days.merge(k, v, Long::sum));
@@ -64,6 +65,7 @@ public final class Dashboard extends Screen {
                 return new History.Counter(raw, stat != null ? stat.format(raw) : Integer.toString(raw));
             }));
         }
+        if (all.first == Long.MAX_VALUE) all.first = 0;
         if (latest != null) {
             all.last = latest.last;
             all.current = latest.current;
@@ -104,6 +106,7 @@ public final class Dashboard extends Screen {
         super(Component.literal("Statistics"));
         this.parent = parent;
         request(net.minecraft.client.Minecraft.getInstance());
+        LocalWorlds.refresh();
     }
 
     private CustomButton button(int x, int y, int w, String name, Runnable click) {
@@ -389,15 +392,18 @@ public final class Dashboard extends Screen {
     }
 
     private void activity(List<Row> rows) {
-        rows.add(new Row("Play Time", duration(place.time), place.time));
-        rows.add(new Row("Sessions", "" + place.sessions, place.sessions));
-        rows.add(new Row(active != null ? "Current Session" : "Last Session", duration(place.current), place.current));
-        rows.add(new Row("Longest Session", duration(place.longest), place.longest));
-        long avg = place.time / Math.max(1, place.sessions);
-        rows.add(new Row("Average Session", duration(avg), avg));
-        rows.add(new Row("First Played", date(place.first), place.first));
-        rows.add(new Row("Last Played", date(place.last), place.last));
-        rows.add(new Row("Days Played", "" + place.days.size(), place.days.size()));
+        long played = place.playTime();
+        rows.add(new Row("Play Time", duration(played), played));
+        if (place.sessions > 0) {
+            rows.add(new Row("Sessions", "" + place.sessions, place.sessions));
+            rows.add(new Row(active != null ? "Current Session" : "Last Session", duration(place.current), place.current));
+            rows.add(new Row("Longest Session", duration(place.longest), place.longest));
+            long avg = place.time / Math.max(1, place.sessions);
+            rows.add(new Row("Average Session", duration(avg), avg));
+        }
+        if (place.first > 0) rows.add(new Row("First Played", date(place.first), place.first));
+        if (place.last > 0) rows.add(new Row("Last Played", date(place.last), place.last));
+        if (!place.days.isEmpty()) rows.add(new Row("Days Played", "" + place.days.size(), place.days.size()));
         place.dimensions.forEach((k,v) -> rows.add(new Row(pretty(k), duration(v), v)));
         place.modes.forEach((k,v) -> rows.add(new Row(pretty(k), duration(v), v)));
         new TreeMap<>(place.days).descendingMap().forEach((k,v) -> rows.add(new Row(k, duration(v), v)));
