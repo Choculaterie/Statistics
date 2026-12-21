@@ -2,6 +2,11 @@ package com.choculaterie.statistics;
 
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import com.choculaterie.statistics.mixin.HudAccessor;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.network.chat.Component;
@@ -18,10 +23,12 @@ public final class SyncIndicator {
     private static final int PADDING_RIGHT = 5;
     private static final int PADDING_BOTTOM = 5;
     private static final int LINE_HEIGHT = 9;
+    private static final int LINE_GAP = 4;
 
     private static float indicatorValue;
     private static float lastIndicatorValue;
     private static long showUntil;
+    private static MethodHandle saveManager = findSaveManager();
 
     static void started() {
         showUntil = System.nanoTime() + 1_000_000_000L;
@@ -52,11 +59,42 @@ public final class SyncIndicator {
             int width = font.width(SYNCING_TEXT);
             int color = ARGB.color(alpha, -1);
             int x = context.guiWidth() - width - PADDING_RIGHT;
-            int y = context.guiHeight() - LINE_HEIGHT - PADDING_BOTTOM;
+            int y = context.guiHeight() - LINE_HEIGHT - PADDING_BOTTOM - savingOffset(mc, context.deltaTracker().getRealtimeDeltaTicks());
 
             context.nextStratum();
             context.textWithBackdrop(font, SYNCING_TEXT, x, y, width, color);
         });
+    }
+
+    private static int savingOffset(Minecraft mc, float delta) {
+        float shown = saveManagerVisibility(delta);
+        if (mc.options.showAutosaveIndicator().get()) {
+            HudAccessor hud = (HudAccessor) mc.gui.hud;
+            shown += Math.clamp(Mth.lerp(delta, hud.statistics$lastAutosave(), hud.statistics$autosave()), 0.0F, 1.0F);
+        }
+        return Math.round(shown * (LINE_HEIGHT + LINE_GAP));
+    }
+
+    private static float saveManagerVisibility(float delta) {
+        if (saveManager == null)
+            return 0.0F;
+        try {
+            return (float) saveManager.invokeExact(delta);
+        } catch (Throwable t) {
+            saveManager = null;
+            return 0.0F;
+        }
+    }
+
+    private static MethodHandle findSaveManager() {
+        if (!FabricLoader.getInstance().isModLoaded("savemanager"))
+            return null;
+        try {
+            Class<?> type = Class.forName("com.choculaterie.sync.SyncIndicator");
+            return MethodHandles.publicLookup().findStatic(type, "visibility", MethodType.methodType(float.class, float.class));
+        } catch (ReflectiveOperationException e) {
+            return null;
+        }
     }
 
     private static void tick() {
