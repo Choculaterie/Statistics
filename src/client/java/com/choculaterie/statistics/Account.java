@@ -222,9 +222,11 @@ final class Account {
         uploading = true;
         SyncIndicator.started();
         status = "Syncing…";
-        client.sendAsync(request("Statistics/" + history.device).header("X-Statistics-Key", key)
-            .header("Content-Type", "application/json").PUT(HttpRequest.BodyPublishers.ofString(data))
-            .build(), HttpResponse.BodyHandlers.discarding()).whenCompleteAsync((response, error) -> {
+        String credential = key;
+        sendIcons(credential).thenCompose(unused -> client.sendAsync(request("Statistics/" + history.device)
+            .header("X-Statistics-Key", credential).header("Content-Type", "application/json")
+            .PUT(HttpRequest.BodyPublishers.ofString(data)).build(), HttpResponse.BodyHandlers.discarding()))
+            .whenCompleteAsync((response, error) -> {
                 if (attempt != generation) return;
                 if (error != null || response.statusCode() != 204) {
                     if (error == null && response.statusCode() == 401) {
@@ -253,6 +255,28 @@ final class Account {
                     complete("Synced");
                 }, Minecraft.getInstance());
             }, Minecraft.getInstance());
+    }
+
+    private static CompletableFuture<Void> sendIcons(String credential) {
+        CompletableFuture<Void> chain = CompletableFuture.completedFuture(null);
+        for (Path file : Icons.pending()) {
+            chain = chain.thenCompose(unused -> {
+                byte[] png;
+                try {
+                    png = Files.readAllBytes(file);
+                } catch (java.io.IOException e) {
+                    return CompletableFuture.<Void>completedFuture(null);
+                }
+                String hash = file.getFileName().toString().substring(0, 64);
+                return client.sendAsync(request("Statistics/icons/" + hash).header("X-Statistics-Key", credential)
+                    .header("Content-Type", "image/png").PUT(HttpRequest.BodyPublishers.ofByteArray(png)).build(),
+                    HttpResponse.BodyHandlers.discarding()).<Void>thenApply(response -> {
+                        if (response.statusCode() == 204) Icons.uploaded(file);
+                        return null;
+                    }).exceptionally(e -> null);
+            });
+        }
+        return chain;
     }
 
     private static void complete(String message) {

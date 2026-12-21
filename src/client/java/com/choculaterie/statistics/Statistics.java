@@ -108,6 +108,10 @@ public final class Statistics implements ClientModInitializer {
         return UUID.nameUUIDFromBytes(("solo:" + folder + ":" + seed).getBytes(StandardCharsets.UTF_8)).toString();
     }
 
+    static String serverId(String ip) {
+        return UUID.nameUUIDFromBytes(("server:" + ip.toLowerCase(java.util.Locale.ROOT)).getBytes(StandardCharsets.UTF_8)).toString();
+    }
+
     static String legacySoloId(String folder) {
         return UUID.nameUUIDFromBytes(("solo:" + folder).getBytes(StandardCharsets.UTF_8)).toString();
     }
@@ -120,9 +124,7 @@ public final class Statistics implements ClientModInitializer {
             var remote = mc.getCurrentServer();
             if (local == null && remote == null) return;
             String folder = local != null ? String.valueOf(local.getWorldPath(LevelResource.ROOT).normalize().getFileName()) : null;
-            String location = local != null ? soloId(folder, local.overworld().getSeed())
-                : UUID.nameUUIDFromBytes(("server:" + remote.ip.toLowerCase(java.util.Locale.ROOT))
-                    .getBytes(StandardCharsets.UTF_8)).toString();
+            String location = local != null ? soloId(folder, local.overworld().getSeed()) : serverId(remote.ip);
             if (local != null) {
                 var legacy = history.places.remove(legacySoloId(folder));
                 if (legacy != null) history.places.merge(location, legacy, History::merge);
@@ -132,6 +134,9 @@ public final class Statistics implements ClientModInitializer {
                 name = "Server " + location.substring(0, 6);
             active = history.join(location,
                 name, local != null, now);
+            String icon = local != null ? Icons.remember(local.getWorldPath(LevelResource.ROOT).resolve("icon.png"))
+                : Icons.remember(remote.getIconBytes());
+            if (icon != null) active.icon = icon;
             previous = checkpoint = now;
             ticks = 0;
             pending.forEach(Statistics::record);

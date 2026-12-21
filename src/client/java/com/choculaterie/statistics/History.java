@@ -13,6 +13,7 @@ final class History {
 
     static final class Place {
         String name;
+        String icon;
         boolean solo;
         long first, last, sessions, time, longest, current;
         Map<String, Long> days = new TreeMap<>();
@@ -33,8 +34,10 @@ final class History {
                 name = p.name;
                 solo = p.solo;
                 current = p.current;
+                if (p.icon != null) icon = p.icon;
                 stats.putAll(p.stats);
             } else {
+                if (icon == null) icon = p.icon;
                 p.stats.forEach(stats::putIfAbsent);
             }
             sessions += p.sessions;

@@ -4,6 +4,8 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.client.multiplayer.ServerList;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
@@ -20,7 +22,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import static com.choculaterie.statistics.Statistics.*;
 
 final class LocalWorlds {
-    private record World(String id, String name, long lastPlayed, Map<String, Map<String, Integer>> raw) {}
+    private record World(String id, String name, String icon, long lastPlayed, Map<String, Map<String, Integer>> raw) {}
+    private record Scan(List<World> worlds, Map<String, String> servers) {}
 
     private static final AtomicBoolean running = new AtomicBoolean();
 
@@ -32,10 +35,25 @@ final class LocalWorlds {
         if (mc.getUser() == null || !running.compareAndSet(false, true)) return;
         Path saves = mc.gameDirectory.toPath().resolve("saves");
         String uuid = mc.getUser().getProfileId().toString();
-        CompletableFuture.supplyAsync(() -> scan(saves, uuid)).whenCompleteAsync((worlds, error) -> {
+        CompletableFuture.supplyAsync(() -> new Scan(scan(saves, uuid), servers(mc))).whenCompleteAsync((found, error) -> {
             running.set(false);
-            if (worlds != null) apply(worlds);
+            if (found != null) apply(found.worlds(), found.servers());
         }, mc);
+    }
+
+    private static Map<String, String> servers(Minecraft mc) {
+        Map<String, String> icons = new HashMap<>();
+        try {
+            ServerList list = new ServerList(mc);
+            list.load();
+            for (int i = 0; i < list.size(); i++) {
+                ServerData server = list.get(i);
+                String icon = Icons.remember(server.getIconBytes());
+                if (icon != null) icons.put(serverId(server.ip), icon);
+            }
+        } catch (Exception ignored) {
+        }
+        return icons;
     }
 
     private static List<World> scan(Path saves, String uuid) {
@@ -79,11 +97,11 @@ final class LocalWorlds {
                 raw.put(type.getKey(), values);
             }
         }
-        return new World(soloId(folder, seed.get()), level.getStringOr("LevelName", folder),
+        return new World(soloId(folder, seed.get()), level.getStringOr("LevelName", folder), Icons.remember(dir.resolve("icon.png")),
             level.getLongOr("LastPlayed", 0L), raw);
     }
 
-    private static void apply(List<World> worlds) {
+    private static void apply(List<World> worlds, Map<String, String> servers) {
         String activeId = active == null ? null : history.places.entrySet().stream()
             .filter(e -> e.getValue() == active).map(Map.Entry::getKey).findFirst().orElse(null);
         boolean changed = false;
@@ -98,6 +116,10 @@ final class LocalWorlds {
                 history.places.put(world.id(), place);
                 changed = true;
             }
+            if (world.icon() != null && !world.icon().equals(place.icon)) {
+                place.icon = world.icon();
+                changed = true;
+            }
             if (world.lastPlayed() > place.last) {
                 place.last = world.lastPlayed();
                 changed = true;
@@ -105,6 +127,13 @@ final class LocalWorlds {
             if (!stats.isEmpty() && !stats.equals(place.stats)) {
                 place.stats.clear();
                 place.stats.putAll(stats);
+                changed = true;
+            }
+        }
+        for (Map.Entry<String, String> server : servers.entrySet()) {
+            History.Place place = history.places.get(server.getKey());
+            if (place != null && !server.getValue().equals(place.icon)) {
+                place.icon = server.getValue();
                 changed = true;
             }
         }
