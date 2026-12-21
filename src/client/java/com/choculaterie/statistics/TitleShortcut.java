@@ -9,7 +9,7 @@ import net.minecraft.client.gui.components.FriendsButton;
 import net.minecraft.client.gui.components.SpriteIconButton;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.TitleScreen;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
@@ -38,11 +38,11 @@ final class TitleShortcut extends Button {
         widgets.add(new TitleShortcut(title, start + 3 * step, friends.getY()));
     }
 
-    @Override protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+    @Override protected void extractContents(GuiGraphicsExtractor g) {
         int opacity = Math.round(getAlpha() * 255);
-        g.blit(RenderPipelines.GUI_TEXTURED, ICON, getX(), getY(), 0, 0,
+        g.blit(GuiPipeline.TEXTURED, ICON, getX(), getY(), 0, 0,
             getWidth(), getHeight(), getWidth(), getHeight(), (opacity << 24) | 0xffffff);
-        if (isHoveredOrFocused()) {
+        if (isHighlighted()) {
             int highlight = (Math.round(getAlpha() * 48) << 24) | 0xffffff;
             g.fill(getX(), getY(), getX() + getWidth(), getY() + getHeight(), highlight);
         }

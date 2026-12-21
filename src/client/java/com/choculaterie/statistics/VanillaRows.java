@@ -3,7 +3,7 @@ package com.choculaterie.statistics;
 import com.choculaterie.vanilib.gui.theme.UIDraw;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -46,10 +46,10 @@ final class VanillaRows {
         int hover = headerAt(left, right, y, xMouse, yMouse);
         for (int i = 0; i < ICONS.length; i++) {
             int x = center(left, right, i);
-            g.blitSprite(RenderPipelines.GUI_TEXTURED, i == hover ? SLOT : HEADER, x - 9, y + 1, 18, 18);
-            g.blitSprite(RenderPipelines.GUI_TEXTURED, ICONS[i], x - 9, y + 1, 18, 18);
+            g.blitSprite(GuiPipeline.TEXTURED, i == hover ? SLOT : HEADER, x - 9, y + 1, 18, 18);
+            g.blitSprite(GuiPipeline.TEXTURED, ICONS[i], x - 9, y + 1, 18, 18);
             if (i == sort)
-                g.blitSprite(RenderPipelines.GUI_TEXTURED, descending ? SORT_DOWN : SORT_UP, x - 27, y + 1, 18, 18);
+                g.blitSprite(GuiPipeline.TEXTURED, descending ? SORT_DOWN : SORT_UP, x - 27, y + 1, 18, 18);
             if (i == hover)
                 g.setTooltipForNextFrame(Component.translatable("stat_type.minecraft." + Breakdown.ITEMS.get(i)), xMouse, yMouse);
         }
@@ -59,7 +59,7 @@ final class VanillaRows {
                      String name, ItemStack stack, int[] values, int color) {
         boolean showName;
         if (!stack.isEmpty()) {
-            g.blitSprite(RenderPipelines.GUI_TEXTURED, HEADER, left + 6, y + 2, 18, 18);
+            g.blitSprite(GuiPipeline.TEXTURED, HEADER, left + 6, y + 2, 18, 18);
             g.fakeItem(stack, left + 7, y + 3);
             showName = HitBox.contains(left + 6, y + 2, 18, 18, xMouse, yMouse);
         } else {

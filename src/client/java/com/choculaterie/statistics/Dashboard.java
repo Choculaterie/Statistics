@@ -5,6 +5,7 @@ import com.choculaterie.vanilib.gui.theme.UIIcon;
 import com.choculaterie.vanilib.gui.theme.UITheme;
 import com.choculaterie.vanilib.gui.widget.*;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.stats.Stats;
@@ -78,7 +79,8 @@ public final class Dashboard extends Screen {
             if (!settings && had != (place != null)) rebuildWidgets();
         }
     }
-    private static final int LIST_Y = 80;
+    private static final int HEADER = 33;
+    private static final int LIST_Y = 86;
     private int listY, rowHeight;
     private static final int SCROLLBAR_WIDTH = UITheme.Dimensions.SCROLLBAR_WIDTH;
     private int tab, offset, left, span, listHeight;
@@ -113,7 +115,7 @@ public final class Dashboard extends Screen {
         cached = null;
         span = Math.min(width - 16, 400);
         left = (width - span) / 2;
-        listY = tab == 0 ? 59 : tab == 2 ? LIST_Y + 22 : LIST_Y;
+        listY = tab == 0 ? 65 : tab == 2 ? LIST_Y + 22 : LIST_Y;
         rowHeight = tab == 2 ? 22 : tab == 3 ? 37 : 18;
         int available = Math.max(1, height - listY - 8);
         listHeight = available < rowHeight ? available : available - available % rowHeight;
@@ -121,27 +123,12 @@ public final class Dashboard extends Screen {
         int btnSize = UITheme.Dimensions.BUTTON_HEIGHT, margin = UITheme.Dimensions.PADDING_SMALL + 1;
         button(margin, margin, btnSize, "", this::onClose).setIcon(UIIcon.ARROW_LEFT);
         if (settings) {
-            int mid = width / 2, y = height / 2;
-            login = button(mid - 80, y, 160, loginLabel(), this::linkOrUnlink);
-            sync = button(mid - 80, y + 26, 160, "Sync Now", Statistics::save).setIcon(UIIcon.REFRESH);
-            copyUrl = button(mid - 80, y + 25, 160, "Copy URL", () -> {
-                if (Account.authUrl != null) {
-                    minecraft.keyboardHandler.setClipboard(Account.authUrl);
-                    copyUrl.showSuccess("Copied");
-                }
-            }).setIcon(UIIcon.CLIPBOARD);
-            int fieldWidth = Math.min(300, width - 20);
-            manual = addRenderableWidget(new CustomTextField(minecraft, mid - fieldWidth / 2, y + 65,
-                fieldWidth - 68, btnSize, Component.empty()));
-            manual.setPlaceholder(Component.literal("Paste statistics key here..."));
-            manual.setMaxLength(128);
-            manual.setOnEnterPressed(this::applyManualKey);
-            applyKey = button(mid + fieldWidth / 2 - 64, y + 65, 64, "Apply", this::applyManualKey)
-                .setIcon(UIIcon.CHECK).setStyle(ButtonStyle.PRIMARY);
+            initSettings(btnSize, margin);
             updateSettings();
             return;
         }
         button(width - margin - btnSize, margin, btnSize, "", () -> {
+            Account.refreshProfile();
             settings = true;
             rebuildWidgets();
         }).setIcon(UIIcon.SLIDERS);
@@ -151,7 +138,7 @@ public final class Dashboard extends Screen {
             int index = i;
             int start = i * (span + gap) / TABS.length;
             int end = (i + 1) * (span + gap) / TABS.length - gap;
-            button(left + start, 32, end - start, TABS[i], () -> {
+            button(left + start, HEADER + 5, end - start, TABS[i], () -> {
                 tab = index;
                 byValue = false;
                 offset = 0;
@@ -159,12 +146,12 @@ public final class Dashboard extends Screen {
             }).active = tab != i;
         }
         if (tab == 0) return;
-        search = addRenderableWidget(new CustomTextField(minecraft, left, 56, tab == 2 ? span : span - 90,
+        search = addRenderableWidget(new CustomTextField(minecraft, left, 62, tab == 2 ? span : span - 90,
             btnSize, Component.literal("Search")));
         search.setPlaceholder(Component.literal("Search Statistics"));
         search.setIcon(UIIcon.SEARCH);
         search.setOnChanged(() -> offset = 0);
-        if (tab != 2) button(left + span - 86, 56, 86, byValue ? "Highest First" : "A to Z", () -> {
+        if (tab != 2) button(left + span - 86, 62, 86, byValue ? "Highest First" : "A to Z", () -> {
             String query = search.getValue();
             byValue = !byValue;
             offset = 0;
@@ -194,19 +181,194 @@ public final class Dashboard extends Screen {
         Account.applyManualKey(key);
     }
 
+    private static final int LINE_H = 10;
+    private static final String INTRO = "Link this client to your Choculaterie account to sync your statistics.";
+    private static final String[] STEPS = {
+        "1. A browser window will open. Sign in and click Approve.",
+        "2. Once approved, your statistics sync automatically." };
+    private static final String HINT_URL = "Browser didn't open? Copy the URL and paste it manually.";
+    private static final String HINT_KEY = "Or paste your statistics key manually if the mod didn't receive it.";
+    private static final String NOTE = "Your statistics sync automatically.";
+    private static final int AVATAR_GAP = 6;
+    private int contentW = 320, accountRowY, linkRowY, stepsY, hintY;
+    private int preferencesRowY, prefButtonsY, noteY, prefCols = 2, avatarSize, avatarSpace;
+    private boolean shownLinked;
+    private CustomButton indicatorBtn, backgroundBtn;
+    private final LoadingSpinner avatarSpinner = new LoadingSpinner(0, 0);
+
+    private void initSettings(int rowH, int margin) {
+        int cx = width / 2, btnW = 120, gap = UITheme.Dimensions.BUTTON_GAP;
+        contentW = Math.max(120, Math.min(320, width - UITheme.Dimensions.PADDING * 4));
+        int top = margin + rowH + UITheme.Dimensions.PADDING;
+        shownLinked = Account.linked();
+        int prefW = Math.max(Math.max(font.width("Sync message Off"), font.width("Background Transparent")),
+            font.width("Sync Now")) + 16;
+        if (shownLinked) {
+            prefCols = prefW * 2 + gap <= width - UITheme.Dimensions.PADDING * 2 ? 2 : 1;
+            int prefRowCount = (3 + prefCols - 1) / prefCols;
+            int prefRows = rowH * prefRowCount + gap * (prefRowCount - 1);
+            int fixedH = 52 + rowH + 22 + prefRows + 14 + lineCount(NOTE) * LINE_H;
+            int avail = height - top - UITheme.Dimensions.PADDING;
+            avatarSize = 0;
+            for (int size : new int[] { 64, 48, 32 }) {
+                if (fixedH + size + AVATAR_GAP + 12 <= avail) {
+                    avatarSize = size;
+                    break;
+                }
+            }
+            avatarSpace = avatarSize > 0 ? avatarSize + AVATAR_GAP : 0;
+            int sectionGap = Math.max(12, Math.min(36, avail - fixedH - avatarSpace));
+            int prefTitle = 52 + avatarSpace + rowH + sectionGap;
+            int note = prefTitle + 22 + prefRows + 14;
+            int contentH = note + lineCount(NOTE) * LINE_H;
+            accountRowY = Math.max(top, (height - contentH) / 2);
+            linkRowY = accountRowY + 52 + avatarSpace;
+            preferencesRowY = accountRowY + prefTitle;
+            prefButtonsY = preferencesRowY + 22;
+            noteY = accountRowY + note;
+        } else {
+            int link = 22 + lineCount(INTRO) * LINE_H + 20;
+            int steps = link + rowH + 16;
+            int stepsH = 0;
+            for (String step : STEPS) stepsH += lineCount(step) * LINE_H + 4;
+            int hints = link + 56;
+            int hintsH = (lineCount(HINT_URL) + lineCount(HINT_KEY)) * LINE_H + 4;
+            int contentH = Math.max(steps + stepsH, hints + hintsH);
+            accountRowY = Math.max(top, (height - contentH) / 2);
+            linkRowY = accountRowY + link;
+            stepsY = accountRowY + steps;
+            hintY = accountRowY + hints;
+        }
+        login = button(cx - btnW / 2, linkRowY, btnW, loginLabel(), this::linkOrUnlink);
+        login.setStyle(shownLinked ? ButtonStyle.DANGER : ButtonStyle.PRIMARY).setIcon(shownLinked ? UIIcon.LOGOUT : UIIcon.GLOBE);
+        sync = indicatorBtn = backgroundBtn = null;
+        if (shownLinked) {
+            indicatorBtn = button(prefX(cx, prefW, gap, 0), prefY(rowH, gap, 0), prefW, indicatorLabel(), () -> {
+                Prefs.syncMessage = !Prefs.syncMessage;
+                Prefs.save();
+                indicatorBtn.setMessage(Component.literal(indicatorLabel()));
+            });
+            backgroundBtn = button(prefX(cx, prefW, gap, 1), prefY(rowH, gap, 1), prefW, backgroundLabel(), () -> {
+                Prefs.solidBackground = !Prefs.solidBackground;
+                Prefs.save();
+                backgroundBtn.setMessage(Component.literal(backgroundLabel()));
+            });
+            sync = button(prefX(cx, prefW, gap, 2), prefY(rowH, gap, 2), prefW, "Sync Now", Statistics::save).setIcon(UIIcon.REFRESH);
+        }
+        copyUrl = button(cx - btnW / 2, linkRowY, btnW, "Copy URL", () -> {
+            if (Account.authUrl != null) {
+                minecraft.keyboardHandler.setClipboard(Account.authUrl);
+                copyUrl.showSuccess("Copied");
+            }
+        }).setIcon(UIIcon.CLIPBOARD);
+        int applyW = 58;
+        int fieldW = Math.max(80, Math.min(240, width - UITheme.Dimensions.PADDING * 4 - applyW - gap));
+        int fieldX = cx - (fieldW + applyW + gap) / 2;
+        manual = addRenderableWidget(new CustomTextField(minecraft, fieldX, linkRowY + 28, fieldW, rowH, Component.empty()));
+        manual.setPlaceholder(Component.literal("Paste statistics key here..."));
+        manual.setMaxLength(128);
+        manual.setOnEnterPressed(this::applyManualKey);
+        applyKey = button(fieldX + fieldW + gap, linkRowY + 28, applyW, "Apply", this::applyManualKey)
+            .setIcon(UIIcon.CHECK).setStyle(ButtonStyle.PRIMARY);
+    }
+
+    private int prefX(int cx, int prefW, int gap, int slot) {
+        boolean aloneOnRow = prefCols == 2 && slot == 2;
+        if (prefCols == 1 || aloneOnRow) return cx - prefW / 2;
+        return slot % 2 == 0 ? cx - prefW - gap / 2 : cx + gap - gap / 2;
+    }
+
+    private int prefY(int rowH, int gap, int slot) {
+        return prefButtonsY + (slot / prefCols) * (rowH + gap);
+    }
+
+    private static String indicatorLabel() {
+        return Prefs.syncMessage ? "Sync message On" : "Sync message Off";
+    }
+
+    private static String backgroundLabel() {
+        return Prefs.solidBackground ? "Background Solid" : "Background Transparent";
+    }
+
+    private int avatarX() {
+        return width / 2 - avatarSize / 2;
+    }
+
+    private int avatarY() {
+        return accountRowY + 18;
+    }
+
+    private boolean isOverAvatar(double x, double y) {
+        if (!settings || !shownLinked || avatarSize == 0 || confirmPopup != null || Account.username.isBlank()) return false;
+        return x >= avatarX() && x < avatarX() + avatarSize && y >= avatarY() && y < avatarY() + avatarSize;
+    }
+
+    private void drawAvatar(GuiGraphicsExtractor g, String who, int mouseX, int mouseY) {
+        int x = avatarX(), y = avatarY();
+        int pixelSize = (int) Math.round(avatarSize * minecraft.getWindow().getGuiScale());
+        net.minecraft.resources.Identifier picture = com.choculaterie.vanilib.util.ProfilePictures.get(Account.pictureUrl, pixelSize);
+        if (picture != null) {
+            g.blit(picture, x, y, x + avatarSize, y + avatarSize, 0.0f, 1.0f, 0.0f, 1.0f);
+        } else if (!Account.profileKnown || com.choculaterie.vanilib.util.ProfilePictures.isLoading(Account.pictureUrl)) {
+            g.fill(x, y, x + avatarSize, y + avatarSize, UITheme.Colors.SURFACE);
+            avatarSpinner.setPosition(x + avatarSize / 2 - avatarSpinner.getWidth() / 2, y + avatarSize / 2 - avatarSpinner.getHeight() / 2);
+            avatarSpinner.extractRenderState(g);
+        } else {
+            g.fill(x, y, x + avatarSize, y + avatarSize, UITheme.Colors.SURFACE);
+            String initial = who.isBlank() ? "?" : who.substring(0, 1).toUpperCase(Locale.ROOT);
+            UIDraw.centeredText(g, Component.literal(initial), x + avatarSize / 2, y + avatarSize / 2 - 4, UITheme.Colors.TEXT_MUTED);
+        }
+        UIDraw.outline(g, x - 1, y - 1, x + avatarSize + 1, y + avatarSize + 1, UITheme.Colors.OUTLINE);
+        if (isOverAvatar(mouseX, mouseY)) {
+            g.fill(x, y, x + avatarSize, y + avatarSize, 0x88000000);
+            UIIcon.PENCIL.drawCentered(g, x + avatarSize / 2, y + avatarSize / 2, UITheme.Colors.TEXT_HIGHLIGHT);
+        }
+    }
+
+    private void openProfilePicturePage() {
+        try {
+            String url = "https://choculaterie.com/users/"
+                + java.net.URLEncoder.encode(Account.username, java.nio.charset.StandardCharsets.UTF_8).replace("+", "%20")
+                + "?section=avatar";
+            com.mojang.blaze3d.Blaze3D.openUri(new java.net.URI(url));
+        } catch (Exception ignored) {
+        }
+    }
+
+    private List<net.minecraft.util.FormattedCharSequence> wrap(String text) {
+        return font.split(Component.literal(text), contentW);
+    }
+
+    private int lineCount(String text) {
+        return Math.max(1, wrap(text).size());
+    }
+
+    private int wrappedText(GuiGraphicsExtractor g, String text, int y, int color) {
+        List<net.minecraft.util.FormattedCharSequence> lines = wrap(text);
+        for (net.minecraft.util.FormattedCharSequence line : lines) {
+            UIDraw.text(g, line, width / 2 - font.width(line) / 2, y, color);
+            y += LINE_H;
+        }
+        return lines.size() * LINE_H;
+    }
+
     private void updateSettings() {
-        login.setMessage(Component.literal(loginLabel()));
-        login.setIcon(Account.linking ? UIIcon.CLOSE : Account.linked() ? UIIcon.LOGOUT : UIIcon.LINK);
-        sync.visible = Account.linked();
-        sync.active = !Account.uploading;
-        copyUrl.visible = Account.authUrl != null && !Account.linked();
-        manual.visible = applyKey.visible = !Account.linked();
+        if (shownLinked != Account.linked()) {
+            rebuildWidgets();
+            return;
+        }
+        boolean waiting = Account.linking && !Account.linked();
+        login.setVisible(!waiting);
+        if (sync != null) sync.active = !Account.uploading;
+        copyUrl.setVisible(waiting && Account.authUrl != null);
+        applyKey.setVisible(waiting);
+        manual.setVisible(waiting);
         applyKey.active = !Account.validating;
-        if (Account.linked() && !manual.getValue().isEmpty()) manual.setValue("");
+        if (!waiting && !manual.getValue().isEmpty()) manual.setValue("");
     }
 
     private String loginLabel() {
-        return Account.linking ? "Cancel" : Account.linked() ? "Unlink Account" : "Link Account";
+        return Account.linked() ? "Unlink Account" : "Link Account";
     }
 
     private static String duration(long millis) {
@@ -244,6 +406,11 @@ public final class Dashboard extends Screen {
     @Override public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubled) {
         if (confirmPopup != null) return confirmPopup.mouseClicked(event.x(), event.y(), event.button());
         if (getFocused() instanceof CustomTextField field && !field.isMouseOver(event.x(), event.y())) setFocused(null);
+        if (event.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT && isOverAvatar(event.x(), event.y())) {
+            UIDraw.playClick();
+            openProfilePicturePage();
+            return true;
+        }
         if (!settings && event.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT && tab == 2) {
             int selected = VanillaRows.headerAt(left, listRight(), LIST_Y, event.x(), event.y());
             if (selected >= 0) {
@@ -307,42 +474,75 @@ public final class Dashboard extends Screen {
 
     @Override public void onClose() {
         if (confirmPopup != null) { confirmPopup = null; return; }
-        if (settings) { settings = false; rebuildWidgets(); }
+        if (settings) {
+            if (Account.linking && !Account.linked()) Account.toggle();
+            settings = false;
+            rebuildWidgets();
+        }
         else minecraft.gui.setScreen(parent);
     }
 
     private void drawSettings(GuiGraphicsExtractor g) {
         center(g, "Settings", 12, UITheme.Colors.TEXT_HIGHLIGHT);
-        int top = height / 2 - 66;
-        g.fill(width / 2 - 85, top + 11, width / 2 + 85, top + 12, UITheme.Colors.ACCENT_DARK);
-        center(g, "Choculaterie Account", top, UITheme.Colors.ACCENT);
-        if (Account.linking) {
-            center(g, "Approve the request in your browser.", top + 20, UITheme.Colors.TEXT_PRIMARY);
-        } else if (Account.linked()) {
-            center(g, "Your statistics sync automatically.", top + 20, UITheme.Colors.TEXT_PRIMARY);
+        int cx = width / 2, half = Math.min(150, contentW / 2);
+        boolean waiting = Account.linking && !Account.linked();
+        if (Account.linked()) {
+            center(g, "Account", accountRowY, UITheme.Colors.ACCENT);
+            UIDraw.hDivider(g, cx - half, cx + half, accountRowY + 10, UITheme.Colors.DIVIDER_LIGHT);
+            String who = Account.username.isBlank() ? "Linked" : Account.username;
+            if (avatarSize > 0) drawAvatar(g, who, g.mouseX(), g.mouseY());
+            center(g, who, accountRowY + 22 + avatarSpace, UITheme.Colors.SUCCESS_TEXT);
+            center(g, Account.status, accountRowY + 36 + avatarSpace, UITheme.Colors.TEXT_MUTED);
+            center(g, "Preferences", preferencesRowY, UITheme.Colors.ACCENT);
+            UIDraw.hDivider(g, cx - half, cx + half, preferencesRowY + 10, UITheme.Colors.DIVIDER_LIGHT);
+            wrappedText(g, NOTE, noteY, UITheme.Colors.TEXT_MUTED);
+        } else if (waiting) {
+            boolean problem = Account.status.startsWith("Invalid") || Account.status.startsWith("Could not");
+            wrappedText(g, Account.status, linkRowY - 18, problem ? UITheme.Colors.ERROR_TEXT : UITheme.Colors.SUCCESS_TEXT);
+            if (Account.authUrl != null) {
+                int y = hintY + wrappedText(g, HINT_URL, hintY, UITheme.Colors.TEXT_MUTED) + 4;
+                wrappedText(g, HINT_KEY, y, UITheme.Colors.TEXT_MUTED);
+            }
         } else {
-            center(g, "Link your account to view your statistics", top + 17, UITheme.Colors.TEXT_PRIMARY);
-            center(g, "on your profile and other devices.", top + 29, UITheme.Colors.TEXT_PRIMARY);
+            center(g, "Getting started", accountRowY, UITheme.Colors.ACCENT);
+            UIDraw.hDivider(g, cx - half, cx + half, accountRowY + 10, UITheme.Colors.DIVIDER_LIGHT);
+            wrappedText(g, INTRO, accountRowY + 22, UITheme.Colors.TEXT_PRIMARY);
+            int stepY = stepsY;
+            for (String step : STEPS) stepY += wrappedText(g, step, stepY, UITheme.Colors.TEXT_PRIMARY) + 4;
+            if (!Account.status.equals("Not linked")) wrappedText(g, Account.status, stepY + 6, UITheme.Colors.ERROR_TEXT);
         }
-        center(g, Account.status, top + 48, Account.linking ? UITheme.Palette.GOLD : UITheme.Colors.TEXT_SUBTITLE);
-        if (!Account.linked()) center(g, "Or paste your statistics key manually", height / 2 + 51, UITheme.Colors.TEXT_SUBTITLE);
         if (!warning.isEmpty()) center(g, warning, height - 12, UITheme.Colors.ERROR_TEXT);
+    }
+
+    @Override public void extractBackground(GuiGraphicsExtractor g) {
+        if (Prefs.solidBackground) {
+            g.fill(0, 0, width, height, UITheme.Colors.BACKGROUND);
+            return;
+        }
+        super.extractBackground(g);
+        if (minecraft.level == null) return;
+        int top = HEADER;
+        g.blit(GuiPipeline.TEXTURED, Screen.INWORLD_MENU_LIST_BACKGROUND, 0, top, 0.0F, 0.0F, width, height - top, 32, 32);
+        Screen.extractListSeparators(g, 0, top, height, width, 2, true);
     }
 
     private void center(GuiGraphicsExtractor g, String text, int y, int color) {
         UIDraw.text(g, text, (width - font.width(text)) / 2, y, color);
     }
 
-    @Override public void extractRenderState(GuiGraphicsExtractor g, int x, int y, float delta) {
+    @Override public void extractRenderState(GuiGraphicsExtractor g) {
+        int x = g.mouseX();
+        int y = g.mouseY();
+        float delta = g.partialTicks();
         if (settings) updateSettings();
         if (confirmPopup != null) {
-            super.extractRenderState(g, -1, -1, delta);
+            g.extractWithoutMouse(() -> super.extractRenderState(g));
             drawSettings(g);
             g.nextStratum();
-            confirmPopup.extractRenderState(g, x, y, delta);
+            confirmPopup.extractRenderState(g);
             return;
         }
-        super.extractRenderState(g, x, y, delta);
+        super.extractRenderState(g);
         if (settings) {
             drawSettings(g);
             return;

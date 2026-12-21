@@ -43,6 +43,7 @@ public final class Statistics implements ClientModInitializer {
                 if (Files.exists(file)) history = read(file);
                 migrateProfiles(Files.exists(file));
                 Account.load();
+                Prefs.load();
             } catch (Exception e) {
                 writable = false;
                 warning = "Cannot read history. Saving disabled.";

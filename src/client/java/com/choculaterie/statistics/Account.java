@@ -21,6 +21,8 @@ final class Account {
     static boolean linking, uploading, validating;
     static String authUrl;
     static String status = "Not linked";
+    static volatile String username = "", pictureUrl = "";
+    static volatile boolean profileKnown;
 
     private record Snapshot(String updated, History data) {}
     private static Map<String, Snapshot> snapshots = Map.of();
@@ -33,6 +35,7 @@ final class Account {
         var previous = snapshots;
         String local = history.device;
         return fetch(request("Statistics").header("X-Statistics-Key", credential)).thenCompose(json -> {
+            profile(json);
             Map<String, Snapshot> next = new ConcurrentHashMap<>();
             CompletableFuture<Void> chain = CompletableFuture.completedFuture(null);
             for (JsonElement entry : json.getAsJsonArray("devices")) {
@@ -60,6 +63,24 @@ final class Account {
     }
 
     static boolean linked() { return key != null; }
+
+    private static void profile(JsonObject json) {
+        username = json.has("username") && !json.get("username").isJsonNull() ? json.get("username").getAsString() : "";
+        pictureUrl = json.has("profilePictureUrl") && !json.get("profilePictureUrl").isJsonNull()
+            ? json.get("profilePictureUrl").getAsString() : "";
+        profileKnown = true;
+    }
+
+    static void refreshProfile() {
+        String credential = key;
+        if (credential == null) return;
+        fetch(request("Statistics").header("X-Statistics-Key", credential))
+            .thenAccept(Account::profile)
+            .exceptionally(error -> {
+                profileKnown = true;
+                return null;
+            });
+    }
 
     static void load() {
         try {
@@ -99,6 +120,8 @@ final class Account {
             try {
                 Files.deleteIfExists(directory.resolve("statistics.key"));
                 key = queued = null;
+                username = pictureUrl = "";
+                profileKnown = false;
                 snapshots = Map.of();
                 revision++;
                 linking = uploading = false;
@@ -227,7 +250,7 @@ final class Account {
                     }
                     snapshots = result;
                     revision++;
-                    complete(result.isEmpty() ? "Up to date" : "Synced on " + (result.size() + 1) + " devices");
+                    complete("Synced");
                 }, Minecraft.getInstance());
             }, Minecraft.getInstance());
     }

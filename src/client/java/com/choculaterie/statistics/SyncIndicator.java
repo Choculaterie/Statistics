@@ -32,12 +32,14 @@ public final class SyncIndicator {
 
     public static void register() {
         ClientTickEvents.END_CLIENT_TICK.register(client -> tick());
-        HudElementRegistry.addLast(ID, (context, tickCounter) -> {
+        HudElementRegistry.addLast(ID, context -> {
+            if (!Prefs.syncMessage)
+                return;
             if (indicatorValue <= 0.0F && lastIndicatorValue <= 0.0F)
                 return;
 
-            int alpha = Mth.floor(255.0F * Mth.clamp(
-                    Mth.lerp(tickCounter.getRealtimeDeltaTicks(), lastIndicatorValue, indicatorValue),
+            int alpha = Mth.floor(255.0F * Math.clamp(
+                    Mth.lerp(context.deltaTracker().getRealtimeDeltaTicks(), lastIndicatorValue, indicatorValue),
                     0.0F, 1.0F));
             if (alpha <= 0)
                 return;
