@@ -140,12 +140,15 @@ public final class Statistics implements ClientModInitializer {
             previous = checkpoint = now;
             ticks = 0;
             pending.forEach(Statistics::record);
+            if (!pending.isEmpty()) Tracker.totals(active);
             pending.clear();
         }
         long elapsed = now - previous;
         previous = active.last = now;
-        if (!mc.isPaused() && elapsed > 0 && elapsed < 5000 && mc.gameMode != null)
+        boolean counted = !mc.isPaused() && elapsed > 0 && elapsed < 5000 && mc.gameMode != null;
+        if (counted)
             active.play(elapsed, mc.level.dimension().identifier().getPath(), mc.gameMode.getPlayerMode().getName());
+        Tracker.tick(mc, active, elapsed, counted);
         if (ticks++ % 1200 == 0) request(mc);
         if (now - checkpoint >= 30000) {
             checkpoint = now;
@@ -160,7 +163,10 @@ public final class Statistics implements ClientModInitializer {
 
     public static void capture(ClientboundAwardStatsPacket packet) {
         if (active == null) pending.putAll(packet.stats());
-        else packet.stats().forEach(Statistics::record);
+        else {
+            packet.stats().forEach(Statistics::record);
+            Tracker.totals(active);
+        }
         revision++;
     }
 

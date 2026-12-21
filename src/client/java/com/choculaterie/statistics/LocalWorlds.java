@@ -127,6 +127,7 @@ final class LocalWorlds {
             if (!stats.isEmpty() && !stats.equals(place.stats)) {
                 place.stats.clear();
                 place.stats.putAll(stats);
+                Tracker.totals(place);
                 changed = true;
             }
         }

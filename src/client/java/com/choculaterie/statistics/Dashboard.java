@@ -392,21 +392,78 @@ public final class Dashboard extends Screen {
     }
 
     private void activity(List<Row> rows) {
+        Map<String, Long> counts = place.counts, highs = place.highs;
         long played = place.playTime();
         rows.add(new Row("Play Time", duration(played), played));
+        long afk = counts.getOrDefault("afk", 0L);
+        if (afk > 0) {
+            long activeTime = Math.max(0, played - afk);
+            rows.add(new Row("Active Time", duration(activeTime), activeTime));
+            rows.add(new Row("AFK Time", duration(afk), afk));
+        }
         if (place.sessions > 0) {
             rows.add(new Row("Sessions", "" + place.sessions, place.sessions));
-            rows.add(new Row(active != null ? "Current Session" : "Last Session", duration(place.current), place.current));
             rows.add(new Row("Longest Session", duration(place.longest), place.longest));
+            rows.add(new Row(active != null ? "Current Session" : "Last Session", duration(place.current), place.current));
             long avg = place.time / Math.max(1, place.sessions);
             rows.add(new Row("Average Session", duration(avg), avg));
         }
+        long life = Math.max(highs.getOrDefault("longest_life", 0L), place.life);
+        if (life > 0) rows.add(new Row("Longest Life", duration(life), life));
         if (place.first > 0) rows.add(new Row("First Played", date(place.first), place.first));
         if (place.last > 0) rows.add(new Row("Last Played", date(place.last), place.last));
         if (!place.days.isEmpty()) rows.add(new Row("Days Played", "" + place.days.size(), place.days.size()));
         place.dimensions.forEach((k,v) -> rows.add(new Row(pretty(k), duration(v), v)));
         place.modes.forEach((k,v) -> rows.add(new Row(pretty(k), duration(v), v)));
-        new TreeMap<>(place.days).descendingMap().forEach((k,v) -> rows.add(new Row(k, duration(v), v)));
+
+        counts.forEach((k, v) -> {
+            if (k.startsWith("distance."))
+                rows.add(new Row("Distance • " + pretty(k.substring("distance.".length())), number(v / 100) + " blocks", v));
+        });
+        high(rows, "farthest", "Farthest From 0 0", " blocks");
+        if (highs.containsKey("y_max")) rows.add(new Row("Highest Y", "" + highs.get("y_max"), highs.get("y_max")));
+        if (place.lows.containsKey("y_min")) rows.add(new Row("Lowest Y", "" + place.lows.get("y_min"), place.lows.get("y_min")));
+        count(rows, "dimension_changes", "Dimension Changes");
+        high(rows, "elytra_distance", "Longest Elytra Flight", " blocks");
+        long speed = highs.getOrDefault("elytra_speed", 0L);
+        if (speed > 0) rows.add(new Row("Fastest Elytra Speed", String.format(Locale.ROOT, "%.1f blocks/s", speed / 10.0), speed));
+
+        high(rows, "total_placed", "Blocks Placed", "");
+        high(rows, "total_mined", "Blocks Mined", "");
+        high(rows, "total_crafted", "Items Crafted", "");
+        high(rows, "advancements", "Advancements", "");
+        high(rows, "xp_level", "Highest XP Level", "");
+
+        counts.forEach((k, v) -> {
+            if (k.startsWith("deaths.")) {
+                String cause = k.substring("deaths.".length()).replaceFirst("^(attack|fell)\\.", "");
+                rows.add(new Row("Deaths • " + pretty(cause.replace('.', ' ')), number(v), v));
+            }
+        });
+
+        count(rows, "chat", "Chat Messages");
+        count(rows, "private_messages", "Private Messages");
+        count(rows, "commands", "Commands");
+        if (!place.met.isEmpty()) rows.add(new Row("Players Met", number(place.met.size()), place.met.size()));
+        count(rows, "signs", "Signs Edited");
+        count(rows, "books", "Books Written");
+        count(rows, "screenshots", "Screenshots");
+        count(rows, "clicks.left", "Left Clicks");
+        count(rows, "clicks.right", "Right Clicks");
+    }
+
+    private static String number(long value) {
+        return String.format(Locale.ROOT, "%,d", value);
+    }
+
+    private void count(List<Row> rows, String key, String label) {
+        long v = place.counts.getOrDefault(key, 0L);
+        if (v > 0) rows.add(new Row(label, number(v), v));
+    }
+
+    private void high(List<Row> rows, String key, String label, String unit) {
+        long v = place.highs.getOrDefault(key, 0L);
+        if (v > 0) rows.add(new Row(label, number(v) + unit, v));
     }
 
     @Override public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubled) {

@@ -20,6 +20,11 @@ final class History {
         Map<String, Long> dimensions = new TreeMap<>();
         Map<String, Long> modes = new TreeMap<>();
         Map<String, Counter> stats = new TreeMap<>();
+        Map<String, Long> counts = new TreeMap<>();
+        Map<String, Long> highs = new TreeMap<>();
+        Map<String, Long> lows = new TreeMap<>();
+        Set<String> met = new TreeSet<>();
+        long life;
         transient boolean aggregate;
 
         long playTime() {
@@ -35,6 +40,7 @@ final class History {
                 solo = p.solo;
                 current = p.current;
                 if (p.icon != null) icon = p.icon;
+                life = p.life;
                 stats.putAll(p.stats);
             } else {
                 if (icon == null) icon = p.icon;
@@ -46,6 +52,10 @@ final class History {
             p.days.forEach((k,v) -> days.merge(k, v, Long::sum));
             p.modes.forEach((k,v) -> modes.merge(k, v, Long::sum));
             p.dimensions.forEach((k,v) -> dimensions.merge(k, v, Long::sum));
+            if (p.counts != null) p.counts.forEach((k,v) -> counts.merge(k, v, Long::sum));
+            if (p.highs != null) p.highs.forEach((k,v) -> highs.merge(k, v, Math::max));
+            if (p.lows != null) p.lows.forEach((k,v) -> lows.merge(k, v, Math::min));
+            if (p.met != null) met.addAll(p.met);
         }
 
         void play(long elapsed, String dimension, String mode) {
