@@ -26,6 +26,11 @@ final class History {
         Set<String> met = new TreeSet<>();
         long life;
         transient boolean aggregate;
+        transient long tracked;
+
+        long trackedTime() {
+            return aggregate ? tracked : time;
+        }
 
         long playTime() {
             Counter vanilla = stats.get(PLAY_TIME);
