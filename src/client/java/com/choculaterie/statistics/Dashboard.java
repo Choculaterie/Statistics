@@ -102,6 +102,15 @@ public final class Dashboard extends Screen {
     }
 
 
+    private boolean settingsOnly;
+
+    static Dashboard settings(Screen parent) {
+        Dashboard dashboard = new Dashboard(parent);
+        dashboard.settings = dashboard.settingsOnly = true;
+        Account.refreshProfile();
+        return dashboard;
+    }
+
     public Dashboard(Screen parent) {
         super(Component.literal("Statistics"));
         this.parent = parent;
@@ -539,6 +548,10 @@ public final class Dashboard extends Screen {
         if (confirmPopup != null) { confirmPopup = null; return; }
         if (settings) {
             if (Account.linking && !Account.linked()) Account.toggle();
+            if (settingsOnly) {
+                minecraft.gui.setScreen(parent);
+                return;
+            }
             settings = false;
             rebuildWidgets();
         }
