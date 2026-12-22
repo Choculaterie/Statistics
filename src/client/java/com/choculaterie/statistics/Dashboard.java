@@ -406,8 +406,7 @@ public final class Dashboard extends Screen {
         long played = place.playTime();
         rows.add(new Row("Play Time", duration(played), played));
         long tracked = place.trackedTime();
-        long untracked = played - tracked;
-        if (untracked >= 60_000) rows.add(new Row("Before Tracking", duration(untracked), untracked));
+        boolean complete = played - tracked < 60_000;
         long afk = counts.getOrDefault("afk", 0L);
         if (afk > 0) {
             long activeTime = Math.max(0, played - afk);
@@ -423,9 +422,9 @@ public final class Dashboard extends Screen {
         }
         long life = Math.max(highs.getOrDefault("longest_life", 0L), place.life);
         if (life > 0) rows.add(new Row("Longest Life", duration(life), life));
-        if (place.first > 0) rows.add(new Row(untracked >= 60_000 ? "Tracked Since" : "First Played", date(place.first), place.first));
+        if (complete && place.first > 0) rows.add(new Row("First Played", date(place.first), place.first));
         if (place.last > 0) rows.add(new Row("Last Played", date(place.last), place.last));
-        if (!place.days.isEmpty()) rows.add(new Row("Days Played", "" + place.days.size(), place.days.size()));
+        if (complete && !place.days.isEmpty()) rows.add(new Row("Days Played", "" + place.days.size(), place.days.size()));
         place.dimensions.forEach((k,v) -> rows.add(new Row(pretty(k), duration(v), v)));
         place.modes.forEach((k,v) -> rows.add(new Row(pretty(k), duration(v), v)));
 

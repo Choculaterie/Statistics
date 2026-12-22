@@ -25,6 +25,7 @@ final class History {
         Map<String, Long> lows = new TreeMap<>();
         Set<String> met = new TreeSet<>();
         long life;
+        long statsTime = -1;
         transient boolean aggregate;
         transient long tracked;
 
@@ -34,7 +35,11 @@ final class History {
 
         long playTime() {
             Counter vanilla = stats.get(PLAY_TIME);
-            return !aggregate && vanilla != null && vanilla.raw() > 0 ? vanilla.raw() * 50L : time;
+            return !aggregate && vanilla != null && vanilla.raw() > 0 ? vanilla.raw() * 50L + sinceStats() : time;
+        }
+
+        long sinceStats() {
+            return statsTime < 0 ? 0 : Math.max(0, time - statsTime);
         }
 
         private void add(Place p) {
@@ -78,6 +83,8 @@ final class History {
         Place sum = new Place();
         sum.add(a);
         sum.add(b);
+        Place latest = b.last >= a.last ? b : a;
+        sum.statsTime = latest.statsTime < 0 ? -1 : sum.time - latest.sinceStats();
         return sum;
     }
 

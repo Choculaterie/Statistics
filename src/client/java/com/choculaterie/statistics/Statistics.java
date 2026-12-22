@@ -173,6 +173,7 @@ public final class Statistics implements ClientModInitializer {
     private static void record(Stat<?> stat, int value) {
         String key = stat.getName();
         active.stats.put(key, new History.Counter(value, stat.format(value)));
+        if (key.equals(History.PLAY_TIME)) active.statsTime = active.time;
     }
 
     private static void finish() {
